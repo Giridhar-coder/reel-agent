@@ -1,0 +1,36 @@
+name: daily-agent
+on:
+  schedule:
+    - cron: "30 1 * * *"   # 07:00 IST daily
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [en, hi]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: System deps (ffmpeg, fonts, text shaping)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-dejavu-core libraqm0 libfribidi0
+      - run: pip install -r requirements.txt
+      - name: Run agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LANGUAGE: ${{ matrix.language }}
+        run: python agent.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shorts-${{ matrix.language }}-${{ github.run_id }}
+          path: out/
+          retention-days: 14
+          if-no-files-found: error
